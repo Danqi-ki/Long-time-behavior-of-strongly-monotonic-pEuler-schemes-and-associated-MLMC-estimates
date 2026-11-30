@@ -6,38 +6,9 @@ from scipy import optimize
 
 from sklearn.linear_model import LinearRegression
 
-def compute_sn(n, alpha, L, b0,drift_original,lb=1):
-    
-    def error(x):
-        
-        return b0-drift_original(x)-L*x-n**alpha
-    
-    assert error(lb)<0
-    
-    for i in range(4,20):
-        if error(2**i)>0:
-            ub=2**i   
-            break
-    return optimize.brentq(error,lb,ub)     
+from src.peuler_numerics import compute_sn
 
-def compute_bn(x, h,sn, alpha, L, b0,drift_original):
-    x = np.array(x)
-    absx = np.abs(x)   
-    
-    conditions = [absx<=sn -1, ((absx > sn - 1) & (absx < sn))]
-    choices = [1, sn-absx]
-    tnx = np.select(conditions, choices, default=0)
-    
-    fx = b0-drift_original(x)-L*x
-    
-    conditions = [((absx > sn - 2) & (absx < sn-1)), (absx >= sn-1)]
-    choices = [absx - sn + 2, 1]
-    rnx = np.select(conditions, choices, default=0)
-    
-    fnx = tnx  * fx + np.power(h, -alpha) * rnx * x
-    bnx = b0 - L * x - fnx
-    
-    return bnx
+from src.peuler_numerics import compute_bn
 
 def drift_original(x):
     
@@ -113,60 +84,7 @@ def ref_pathwise_sols_generator(W: "BM paths",
     return sol_ref
 
 
-def peuler_path_sols_generator(W: "BM paths", 
-                                h_list: "list of stepsizes we will evaluate Euler",  
-                                h_ref: "finest stepsize" , 
-                                alpha,
-                                L,
-                                b0,
-                                drift_original: "the drift function",
-                                arg_diff: "parameters needed for evaluating diffusion",
-                                initial: "initial condition"):
-    """
-    
-    Getting Euler solutions of the final point at different stepsizes 
-
-    
-    """       
-    
-    n_experiments,n_ref=W.shape
-
-    peuler_sols=[]
-    
-    for k in range(len(h_list)):
-        
-        
-        current_factor=int(h_list[k]/h_ref) 
-
-        n1=int(n_ref/ current_factor)
-
-
-        #setting initial conditions which are constants for simplicity
-        peuler_sol = np.zeros(n_experiments)+initial
-           
-        BM=BMcoarse(W,current_factor)
-        dBM=BM[:,1:]-BM[:,:-1]            
-        
-        sn=compute_sn(1/h_list[k], alpha, L, b0,drift_original)
-                   
-        for i1 in range(1,n1+1):
-                
-            peuler_sol = EulerPoly_onestep_addtive(euler_sol,
-                                                   h_list[k],
-                                                   sn,
-                                                   alpha,
-                                                   L,
-                                                   b0,
-                                                   drift_original,
-                                                   arg_diff,
-                                                   dBM[:,i1-1])
-
-            
-        peuler_sols.append(peuler_sol)
-
-
-
-    return peuler_sols
+from src.peuler_numerics import peuler_path_sols_generator
 
 
 
@@ -174,7 +92,7 @@ def mean_error(sol: "true solution with M many samples",
                ref_sol: "simulation with M many samples"):
     """
     
-    for strong convergence error
+    Root-mean-square error (RMSE), not MSE
     
     """
     return (np.mean(np.abs(sol-ref_sol)**2))**(1/2)

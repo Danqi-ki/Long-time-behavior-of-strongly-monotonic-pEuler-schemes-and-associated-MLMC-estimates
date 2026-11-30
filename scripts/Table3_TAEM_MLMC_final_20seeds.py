@@ -1,6 +1,12 @@
+from pathlib import Path
+import sys
+_root = Path(__file__).resolve().parents[1]
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+import numpy as np
+np.random.seed(30092026)
 from src.TAEMethod import *
 import time
-
 import mpmath as mp
 
 mp.mp.dps = 60  
@@ -27,12 +33,12 @@ if __name__ == "__main__":
     print("E[|X|] =", E_absX)
 gt= float(E_absX)
 
-### TAEM_MLMC 
+
 
 
 x0=0
-K0 = 0.001
-K1 = 0.71
+K0 = 0.002
+K1 = 0.68
 K2 = 0.007
 #alpha = -2.0
 alpha = -2
@@ -41,9 +47,10 @@ phi = lambda x: abs(x)
 cfg = MLMCConfig1D(M=2, L=0, N0=0, base_seed=2025, h0=0.5, l_param=2, p0=10)
 x0 = 0.0
 eps_list =[0.5,0.01,0.005,0.0025]
-runs = 20
-
-BASE_SEED_START = 2025  
+SEEDS = (31001, 32001, 33001, 497824, 290703, 390669, 540941, 784473, 855584, 739995, 41001, 42001, 43001, 44001, 45001, 46001, 47001, 48001, 49001, 50001)
+runs = len(SEEDS)
+noisy_alpha=1 
+BASE_SEED_START = 666 
 
  
 print("\n target_eps    est      |est-gt|      time(s)    T    L  N_total RUN")
@@ -71,15 +78,13 @@ for eps in eps_list:
     
     for run_i in range(runs):
         current_cfg = MLMCConfig1D(M=2, L=0, N0=0, h0=0.5, l_param=2, p0=10, 
-                                   base_seed=BASE_SEED_START + run_i)
+                                   base_seed=SEEDS[run_i])
         
         t0 = time.perf_counter()
         
-        current_est, diag = mlmc_estimate_1d_paper(
-            x0=x0, phi=phi, cfg=current_cfg, eps=eps, 
-            K0=K0, K1=K1, K2=K2, Lphi=Lphi, alpha=alpha,
-        )
-        
+        current_est, diag = mlmc_estimate_1d_paper_noisy(
+                        x0=x0, phi=phi, cfg=current_cfg, eps=eps, 
+            K0=K0, K1=K1, K2=K2, Lphi=Lphi, alpha=alpha, noisy_alpha=noisy_alpha)        
         dt = time.perf_counter() - t0
         current_err = abs(current_est - gt)
         

@@ -1,3 +1,10 @@
+from pathlib import Path
+import sys
+_root = Path(__file__).resolve().parents[1]
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+import numpy as np
+np.random.seed(30092026)
 from src.TAEMethod import *
 import time
 
@@ -28,13 +35,13 @@ if __name__ == "__main__":
 gt= float(E_absX)
 
 
-#### TAME_MC with noisy  
+ 
 
-c5=0.13
+
+c5 = 0.22
 x0=0
-K0 = 0.002
-#K1 = 0.8
-K1 = 0.68
+K0 = 0.001
+K1 = 0.71
 K2 = 0.007
 #alpha = -2.0
 alpha = -2
@@ -42,15 +49,14 @@ Lphi = 1.0
 phi = lambda x: abs(x)
 cfg = MLMCConfig1D(M=2, L=0, N0=0, base_seed=2025, h0=0.5, l_param=2, p0=10)
 x0 = 0.0
-#eps_list =[0.5,0.01,0.005,0.0025]
-eps_list =[0.5,0.01,0.005,0.0025]
-runs = 20
-noisy_alpha=1 
 
+eps_list =[0.5,0.01,0.005,0.0025]
+SEEDS = (31001, 32001, 33001, 497824, 290703, 390669, 540941, 784473, 855584, 739995, 41001, 42001, 43001, 44001, 45001, 46001, 47001, 48001, 49001, 50001)
+runs = len(SEEDS)
 BASE_SEED_START = 2025  
 
  
-print("\n target_eps    est      |est-gt|      time(s)    T    L  N_total RUN")
+print("\n target_eps    est      |est-gt|      time(s)    T    N_total RUN")
 print("-------------------------------------------------------------------------")
 
 results_stats = []
@@ -64,13 +70,13 @@ for eps in eps_list:
     
     for run_i in range(runs):
         current_cfg = MLMCConfig1D(M=2, L=0, N0=0, h0=0.5, l_param=2, p0=10, 
-                                   base_seed=BASE_SEED_START + run_i)
+                                   base_seed=SEEDS[run_i])
         
         t0 = time.perf_counter()
         
-        current_est, diag = slmc_estimate_1d_noisy(
+        current_est, diag = slmc_estimate_1d(
             x0=x0, phi=phi, cfg=current_cfg, eps=eps, 
-            K0=K0, K1=K1, K2=K2, Lphi=Lphi, alpha=alpha, c5=c5,noisy_alpha=noisy_alpha
+            K0=K0, K1=K1, K2=K2, Lphi=Lphi, alpha=alpha, c5=c5
         )
         
         

@@ -1,6 +1,3 @@
-
-
-
 # b(x)=1-x-0.1x^3
 
 # σ = √(1/2)
@@ -115,10 +112,10 @@ def paper_params_for_mlmc(
     L = math.ceil( (2*abs(ln(eps)) + ln(6.0*K0*(Lphi**2))) / ln(M) )
     L = max(1, L)  
 
-    T =  (1.0/(-Lphi)) * ln( (eps**2) / (6.0*(K1**2)))
+    T =  (1.0/alpha) * ln( (eps**2) / (6.0*(K1**2)))
     T = max(1e-2, T)  
     
-  #  T = math.ceil( (1.0/(-Lphi)) * ln( (eps**2) / (6.0*(K1**2)) ) )
+  #  T = math.ceil( (1.0/alpha) * ln( (eps**2) / (6.0*(K1**2)) ) )
   #  T = max(1, T)  
 
  

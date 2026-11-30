@@ -1,3 +1,4 @@
+from src.peuler_numerics import aligned_time_horizons, _integer_steps
 import numpy as np
 import time
 import matplotlib.pyplot as plt
@@ -19,19 +20,7 @@ from scipy import optimize
 
 #     return np.minimum(sol1, sol2)
 
-def compute_sn(n, alpha, L, b0,drift_original,lb=1):
-    
-    def error(x):
-        
-        return b0-drift_original(x)-L*x-n**alpha
-    
-    assert error(lb)<0
-    
-    for i in range(4,20):
-        if error(2**i)>0:
-            ub=2**i   
-            break
-    return optimize.brentq(error,lb,ub)    
+from src.peuler_numerics import compute_sn
 
 def compute_sn_noisy(n, alpha, L, b0,drift_original,initial):
     
@@ -42,24 +31,7 @@ def compute_sn_noisy(n, alpha, L, b0,drift_original,initial):
     return optimize.newton(error,initial)  
 
 
-def compute_bn(x, h,sn, alpha, L, b0,drift_original):
-    x = np.array(x)
-    absx = np.abs(x)   
-    
-    conditions = [absx<=sn -1, ((absx > sn - 1) & (absx < sn))]
-    choices = [1, sn-absx]
-    tnx = np.select(conditions, choices, default=0)
-    
-    fx = b0-drift_original(x)-L*x
-    
-    conditions = [((absx > sn - 2) & (absx < sn-1)), (absx >= sn-1)]
-    choices = [absx - sn + 2, 1]
-    rnx = np.select(conditions, choices, default=0)
-    
-    fnx = tnx  * fx + np.power(h, -alpha) * rnx * x
-    bnx = b0 - L * x - fnx
-    
-    return bnx
+from src.peuler_numerics import compute_bn
 
 # def drift1(x):
 #     return 0.1 * np.power(x, 3) - 0.1 * x  # f(x)
@@ -80,50 +52,11 @@ def EulerPoly_onestep_addtive(x, h,sn, alpha, L, b0,drift_original, arg_diff, xi
 
 
 
-def EulerPoly_full_additive(x0, h,T, N_copy, sn, alpha, L, b0,drift_original, arg_diff):
-    
-    N_iter=int(T/h)
-    
-    xi_matrix=np.random.standard_normal(size=(N_copy,N_iter))
-    
-    output=np.zeros(N_copy)+x0
-    
-    for i in range(N_iter):
-        
-        output=EulerPoly_onestep_addtive(output, h,sn, alpha, L, b0,drift_original,
-                                         arg_diff, xi_matrix[:,i])
-    
-    return output
+from src.peuler_numerics import EulerPoly_full_additive
 
 
 # # # # # # # # # # # # # # # # # ## MLMC  # # # # # # # # # # # # # # # # # # # # # # # # # # # 
-def EulerPoly_coupling_full_additive(x0,y0, h_c, T, N_copy, sn_f, sn_c, alpha, L, b0,drift_original, arg_diff):
-    
-    assert len(x0)==N_copy
-    
-    N_iter=int(T/h_c)
-    
-    xi_matrix=np.random.standard_normal(size=(N_copy,N_iter*2))
-    xi_cmatrix=(xi_matrix[:,1::2]+xi_matrix[:,::2])/np.sqrt(2)
-    
-    output_f=np.zeros(N_copy)+x0
-    output_c=np.zeros(N_copy)+y0
-    
-    for i in range(N_iter):
-        
-        output_c=EulerPoly_onestep_addtive(output_c,h_c,
-                                           sn_c, alpha, L, b0,drift_original, 
-                                           arg_diff, xi_cmatrix[:,i])
-        
-        output_f=EulerPoly_onestep_addtive(output_f,h_c/2,
-                                           sn_f, alpha, L, b0,drift_original,
-                                           arg_diff, xi_matrix[:,2*i])
-        
-        output_f=EulerPoly_onestep_addtive(output_f,h_c/2,
-                                           sn_f, alpha, L, b0,drift_original, 
-                                           arg_diff, xi_matrix[:,2*i+1])
-    
-    return output_c, output_f
+from src.peuler_numerics import EulerPoly_coupling_full_additive
 
 
 def g(x_seq):
@@ -134,6 +67,7 @@ def g(x_seq):
 
 def mlmc_frame(x0, h_seq,T_seq,N_seq,alpha, L, b0,drift_original,arg_diff):
     
+    T_seq = aligned_time_horizons(h_seq, T_seq).tolist()
     num_level=len(h_seq)
     
     Y=0
@@ -141,7 +75,7 @@ def mlmc_frame(x0, h_seq,T_seq,N_seq,alpha, L, b0,drift_original,arg_diff):
     for i in range(num_level):
         
 
-        sh_seq=[compute_sn(int(1/h_seq[i]), alpha,L, b0,drift_original) for i in range(num_level)]    
+        sh_seq=[compute_sn(1.0/h_seq[i], alpha,L, b0,drift_original) for i in range(num_level)]    
         
         
         if i==0:
@@ -167,7 +101,7 @@ def mlmc_frame(x0, h_seq,T_seq,N_seq,alpha, L, b0,drift_original,arg_diff):
 def mc_frame(x0, h,T,N_copy, alpha, L, b0,drift_original,arg_diff):
     
 
-    sn = compute_sn(int(1/h), alpha, L, b0,drift_original)
+    sn = compute_sn(1.0/h, alpha, L, b0,drift_original)
     
     return np.mean(g(EulerPoly_full_additive(x0, 
                                              h,
@@ -193,7 +127,7 @@ def Tamed_Euler_onestep_addtive(x,h, drift_original, arg_diff, xi, Tamed_drift_o
 
 def Euler_full_additive(x0, h, T, N_copy, drift_original, arg_diff):
     
-    N_iter=int(T/h)
+    N_iter=_integer_steps(T,h)
     
     xi_matrix=np.random.standard_normal(size=(N_copy,N_iter))
     
@@ -208,7 +142,7 @@ def Euler_full_additive(x0, h, T, N_copy, drift_original, arg_diff):
 
 def Tamed_Euler_full_additive(x0, h, T, N_copy, drift_original, arg_diff):
     
-    N_iter=int(T/h)
+    N_iter=_integer_steps(T,h)
     
     xi_matrix=np.random.standard_normal(size=(N_copy,N_iter))
     
@@ -229,7 +163,7 @@ def Euler_onestep_addtive_backward(x0,h, drift_original, arg_diff, xi):
 
 def Euler_full_additive_backward(x0,h, T, N_copy, drift_original, arg_diff):
     
-    N_iter=int(T/h)
+    N_iter=_integer_steps(T,h)
     
     xi_matrix=np.random.standard_normal(size=(N_copy,N_iter))
     
@@ -297,7 +231,7 @@ def Tamed_ground_truth_DQ(x0,h, T, N_copy, drift_original, arg_diff, error_contr
             X_T1 = Euler_full_additive_backward(X_T0, h, T_increment, N_copy, drift_original, arg_diff)
             
         else:    
-            X_T1 = Tamed_Euler_full_additive(X_T0, h, T_increment, N_copy, drift_original, arg_diff, Tamed_drift_original)
+            X_T1 = Tamed_Euler_full_additive(X_T0, h, T_increment, N_copy, drift_original, arg_diff)
         G_T1 = np.mean(g(X_T1))
         current_error = np.abs(G_T1 - G_T0)
         print(T, current_error, G_T1 )
@@ -314,10 +248,11 @@ def Tamed_ground_truth_DQ(x0,h, T, N_copy, drift_original, arg_diff, error_contr
 def variance_comp(x0, h_seq,T_seq, N_copy,alpha, L, b0,drift_original,arg_diff):
 
 
+    T_seq = aligned_time_horizons(h_seq, T_seq).tolist()
     num_level=len(h_seq)
     
     
-    sh_seq=[compute_sn(int(1/h_seq[i]), alpha,L, b0,drift_original) for i in range(num_level)]    
+    sh_seq=[compute_sn(1.0/h_seq[i], alpha,L, b0,drift_original) for i in range(num_level)]    
     
     a=np.zeros(num_level)
     
@@ -394,7 +329,7 @@ def performance_full_comp(gt, N_copies, x0,
     else:
         for i in range(N_copies):
             start_time = time.time()
-            sol_list[i]=mc_frame(x0, h_seq[-1],T_seq[-1],N_seq[1],alpha, L, b0,drift_original,arg_diff)
+            sol_list[i]=mc_frame(x0, h_seq[-1],T_seq[-1],(int(N_seq) if np.ndim(N_seq)==0 else int(N_seq[-1])),alpha, L, b0,drift_original,arg_diff)
             end_time=time.time()
             time_list[i]=end_time-start_time
             
@@ -408,14 +343,14 @@ def sampled_peuler_onestep(x,h, h_ref, sn, alpha, L, b0,drift_original,
 
     
     def drift_noisy(x):
-        return drift_original(x)+h_ref**(noisy_alpha/2)*np.random.standard_normal()
+        return drift_original(x)+h_ref**(noisy_alpha/2)*np.random.standard_normal(size=np.shape(x))
     
     return  x+compute_bn(x, h,sn, alpha, L, b0,drift_noisy)*h+arg_diff*xi*np.sqrt(h)
 
 def sampled_peuler_full(x0, h,h_ref, T, N_copy, sn, alpha, L, b0,
                         drift_original, noisy_alpha, arg_diff):
     
-    N_iter=int(T/h)
+    N_iter=_integer_steps(T,h)
     
     xi_matrix=np.random.standard_normal(size=(N_copy,N_iter))
     
@@ -432,7 +367,7 @@ def sampled_mc(x0, h,T,N_copy, alpha, L, b0,
                drift_original,noisy_alpha, arg_diff):
     
 
-    sn = compute_sn(int(1/h), alpha, L, b0,drift_original)
+    sn = compute_sn(1.0/h, alpha, L, b0,drift_original)
     
     return np.mean(g(sampled_peuler_full(x0, 
                                          h,
@@ -454,7 +389,7 @@ def sampled_peuler_coupling_full(x0,y0, h_c, h_ref, T, N_copy,
     
     assert len(x0)==N_copy
     
-    N_iter=int(T/h_c)
+    N_iter=_integer_steps(T,h_c)
     
     xi_matrix=np.random.standard_normal(size=(N_copy,N_iter*2))
     xi_cmatrix=(xi_matrix[:,1::2]+xi_matrix[:,::2])/np.sqrt(2)
@@ -483,6 +418,7 @@ def sampled_peuler_coupling_full(x0,y0, h_c, h_ref, T, N_copy,
 def sampled_mlmc(x0, h_seq,T_seq,N_seq, alpha, L, b0,
                  drift_original,noisy_alpha,  arg_diff):
     
+    T_seq = aligned_time_horizons(h_seq, T_seq).tolist()
     num_level=len(h_seq)
     
     Y=0
@@ -491,7 +427,7 @@ def sampled_mlmc(x0, h_seq,T_seq,N_seq, alpha, L, b0,
     for i in range(num_level):
         
 
-        sh_seq=[compute_sn(int(1/h_seq[i]), alpha,L, b0,drift_original) for i in range(num_level)]    
+        sh_seq=[compute_sn(1.0/h_seq[i], alpha,L, b0,drift_original) for i in range(num_level)]    
         
         
         if i==0:
@@ -571,7 +507,7 @@ def sampled_performance_full(gt, N_copies, x0,
 # def sampled_peuler_full(x0, h,T, N_copy, sn, alpha, L, b0,drift_original,
 #                         arg_diff,y_list,d1):
     
-#     N_iter=int(T/h)
+#     N_iter=_integer_steps(T,h)
     
 #     xi_matrix=np.random.standard_normal(size=(N_copy,N_iter))
     
@@ -586,7 +522,7 @@ def sampled_performance_full(gt, N_copies, x0,
 # def sampled_mc(x0, h,T,N_copy, alpha, L, b0,drift_original,arg_diff,y_list,d1):
     
 
-#     sn = compute_sn(int(1/h), alpha, L, b0,drift_original)
+#     sn = compute_sn(1.0/h, alpha, L, b0,drift_original)
     
 #     return np.mean(g(sampled_peuler_full(x0, 
 #                                              h,
@@ -605,7 +541,7 @@ def sampled_performance_full(gt, N_copies, x0,
     
 #     assert len(x0)==N_copy
     
-#     N_iter=int(T/h_c)
+#     N_iter=_integer_steps(T,h_c)
     
 #     xi_matrix=np.random.standard_normal(size=(N_copy,N_iter*2))
 #     xi_cmatrix=(xi_matrix[:,1::2]+xi_matrix[:,::2])/np.sqrt(2)
@@ -639,7 +575,7 @@ def sampled_performance_full(gt, N_copies, x0,
 #     for i in range(num_level):
         
 
-#         sh_seq=[compute_sn(int(1/h_seq[i]), alpha,L, b0,drift_original) for i in range(num_level)]    
+#         sh_seq=[compute_sn(1.0/h_seq[i], alpha,L, b0,drift_original) for i in range(num_level)]    
         
         
 #         if i==0:

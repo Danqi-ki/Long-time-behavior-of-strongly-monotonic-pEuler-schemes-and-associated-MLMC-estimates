@@ -1,3 +1,10 @@
+from pathlib import Path
+import sys
+_root = Path(__file__).resolve().parents[1]
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+import numpy as np
+np.random.seed(30092026)
 import mpmath as mp
 from src.funcs_mlmc import *
 import time
@@ -28,44 +35,26 @@ if __name__ == "__main__":
     print("E[|X|] =", E_absX)
 gt= float(E_absX)
 
-def h_star(L,alpha):
-    
-    power=1/(1-2*alpha)
-    return (2**(int(np.log2(min((L/4)**power,1/L)))))**2   
+from src.peuler_numerics import h_star
 
     
-def h_sequence(hbase,h0,K):
+from src.peuler_numerics import h_sequence
 
-    return [h0*(hbase**k) for k in np.arange(0,K)]
-
-def Tl_generator( h_seq, L,alpha,tao):
-    
-    num_level=len(h_seq)   
-    power=1/(1-2*alpha)
-    h_bar = (L/(4*(L+1)**2))**power
-    
-    return [tao/(2*L)*(k*np.log(2)-np.log(h_bar)) for k in np.arange(num_level)]
+from src.peuler_numerics import Tl_generator
      
 
-def Nl_generator(epsilon, c2, h_seq, beta):
-    
-    K=len(h_seq)
-
-    return [int(2*(epsilon**(-2))*c2*(1-2**(-(beta-1)/2))**(-1)*h_seq[k]**((beta+1)/2)) for k in np.arange(K)]
+from src.peuler_numerics import Nl_generator
  
 
-def L_value(epsilon, hbase,h0,c1, gamma):
-    
-    M=1/hbase 
-    return max(int(np.ceil(np.log(np.sqrt(2)*c1*(epsilon)**(-1)*(h0**gamma))*gamma**(-1)* (np.log(M)**(-1)))),2)
+from src.peuler_numerics import L_value
     
 
 L = 1
 alpha = 1/4
 hbase = 1/2
 h0 = 1/2 
-print("h_star is ", h0)
-c1, c2 =0.317, 0.02
+print("chosen h0 (empirical) is ", h0)
+c1, c2 = 0.317, 0.9
 tao = 1.01
 b0=1
 gamma = 0.5
@@ -75,8 +64,8 @@ print("beta is", beta)
 base_seed = 5678 
 eps_list = [0.5,0.01,0.005,0.0025]
 
-runs = 20
-
+SEEDS = (31001, 32001, 33001, 497824, 290703, 390669, 540941, 784473, 855584, 739995, 41001, 42001, 43001, 44001, 45001, 46001, 47001, 48001, 49001, 50001)
+runs = len(SEEDS)
 print("\n target_eps    est      |est-gt|      time(s)    K  N_total  RUN")
 print("-------------------------------------------------------------------------")
 
@@ -97,7 +86,7 @@ for eps in eps_list:
     time_list = []
     
     for run_i in range(runs):
-        np.random.seed(base_seed + run_i)
+        np.random.seed(SEEDS[run_i])
         t0 = time.perf_counter()
         
 
