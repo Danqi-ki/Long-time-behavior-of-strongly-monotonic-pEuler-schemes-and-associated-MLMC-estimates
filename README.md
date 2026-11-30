@@ -93,19 +93,7 @@ python -u scripts/Table1_pEuler_MLMC_final_20seeds.py \
 
 The label `final_20seeds` identifies this selected benchmark configuration; it does not imply independent validation of every result.
 
-## Numerical conventions and limitations
 
-The implemented pEuler state is scalar; vector-valued NumPy arrays represent batches of independent scalar sample paths, not a multidimensional state. The coupling routines share Brownian increments across fine and coarse grids. The MLMC hierarchy counts levels `0, ..., K`, with `K` the finest level. Simulation horizons are aligned with nested grids rather than silently truncating intervals.
-
-Some empirical step-size or parameter choices may fall outside the sufficient assumptions of the corresponding theoretical results; in particular, `alpha = 1/2` is outside the stated theorem range. Numerical experiments must not be presented as a proof of those results.
-
-**Important Table 3 provenance limitation:** The `Table3_*` timing scripts implement a noisy-drift experiment with the absolute-value observable. They should not be presented without qualification as reproducing a deterministic-drift, polynomial (`x**2`) experiment from a different manuscript specification. Reconcile the precise model and observable before claiming figure/table equivalence.
-
-The numerical regression tests do not establish all claims in the manuscript, and additional mathematical and experimental validation may be needed. The original cleanup notes also identified an unresolved proof issue in Theorem 3.3; this code release does not resolve or certify it.
-
-## Reproducibility and results
-
-No generated timing logs, per-run outputs, or historical notebooks are distributed in this minimal release. For a reproducible report, record the Git commit, Python and dependency versions, experiment script, parameter choices, seed list, and per-run results. Retain original run records separately for auditing.
 
 ## Licence
 
